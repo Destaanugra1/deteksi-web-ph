@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing Website Detection</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --danger-color: #e74c3c;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --light-color: #ecf0f1;
+            --dark-color: #34495e;
+            --border-radius: 12px;
+            --box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            overflow: hidden;
+        }
+
+        .header {
+            background: var(--primary-color);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .upload-area {
+            border: 3px dashed #bdc3c7;
+            border-radius: var(--border-radius);
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: var(--transition);
+            background: var(--light-color);
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            border-color: var(--secondary-color);
+            background: #f8f9fa;
+        }
+
+        .upload-area.dragover {
+            border-color: var(--secondary-color);
+            background: #e3f2fd;
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            color: var(--secondary-color);
+            margin-bottom: 20px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            background: var(--secondary-color);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+        }
+
+        .btn-success {
+            background: var(--success-color);
+        }
+
+        .result-container {
+            margin-top: 30px;
+            padding: 25px;
+            border-radius: var(--border-radius);
+            background: var(--light-color);
+            display: none;
+        }
+
+        .result-container.show {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .result-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        .badge-phishing {
+            background: var(--danger-color);
+        }
+
+        .badge-safe {
+            background: var(--success-color);
+        }
+
+        .confidence-meter {
+            background: #ddd;
+            border-radius: 10px;
+            height: 20px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 1s ease;
+        }
+
+        .fill-very-high { background: var(--success-color); }
+        .fill-high { background: #2ecc71; }
+        .fill-medium { background: var(--warning-color); }
+        .fill-low { background: var(--danger-color); }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: white;
+            border-radius: var(--border-radius);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--secondary-color);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        .error-message {
+            background: #ffeaa7;
+            border-left: 4px solid var(--warning-color);
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .file-info {
+            margin-top: 15px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid var(--secondary-color);
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ Phishing Website Detection</h1>
+            <p>Upload a screenshot to analyze if a website is phishing or safe</p>
+        </div>
+
+        <div class="content">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📁</div>
+                <h3>Drag & Drop Screenshot Here</h3>
+                <p>or click to browse files</p>
+                <p class="file-formats">Supported formats: PNG, JPG, JPEG, BMP, GIF</p>
+                <input type="file" id="fileInput" class="file-input" accept="image/*">
+            </div>
+
+            <div class="file-info" id="fileInfo" style="display: none;"></div>
+
+            <div class="error-message" id="errorMessage"></div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Analyzing website screenshot...</p>
+            </div>
+
+            <div class="result-container" id="resultContainer">
+                <div class="result-header">
+                    <h3>Analysis Result</h3>
+                    <span class="result-badge" id="resultBadge">Safe</span>
+                </div>
+                
+                <p id="resultMessage">The website appears to be safe.</p>
+                
+                <div class="confidence-meter">
+                    <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+                </div>
+                <p>Confidence Level: <strong id="confidenceLevel">-</strong></p>
+                
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="probabilityValue">-</div>
+                        <div class="stat-label">Probability</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="confidenceValue">-</div>
+                        <div class="stat-label">Confidence Score</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="processingTime">-</div>
+                        <div class="stat-label">Processing Time</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn" id="predictBtn" disabled>
+                    <span>🔍 Analyze Screenshot</span>
+                </button>
+                <button class="btn btn-danger" id="resetBtn">
+                    <span>🔄 Reset</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class PhishingDetector {
+            constructor() {
+                this.initializeEventListeners();
+            }
+
+            initializeEventListeners() {
+                const uploadArea = document.getElementById('uploadArea');
+                const fileInput = document.getElementById('fileInput');
+                const predictBtn = document.getElementById('predictBtn');
+                const resetBtn = document.getElementById('resetBtn');
+
+                // File input click
+                uploadArea.addEventListener('click', () => fileInput.click());
+
+                // File input change
+                fileInput.addEventListener('change', (e) => this.handleFileSelect(e));
+
+                // Drag and drop
+                uploadArea.addEventListener('dragover', (e) => this.handleDragOver(e));
+                uploadArea.addEventListener('dragleave', (e) => this.handleDragLeave(e));
+                uploadArea.addEventListener('drop', (e) => this.handleDrop(e));
+
+                // Buttons
+                predictBtn.addEventListener('click', () => this.predict());
+                resetBtn.addEventListener('click', () => this.reset());
+            }
+
+            handleDragOver(e) {
+                e.preventDefault();
+                document.getElementById('uploadArea').classList.add('dragover');
+            }
+
+            handleDragLeave(e) {
+                e.preventDefault();
+                document.getElementById('uploadArea').classList.remove('dragover');
+            }
+
+            handleDrop(e) {
+                e.preventDefault();
+                document.getElementById('uploadArea').classList.remove('dragover');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    this.processFile(files[0]);
+                }
+            }
+
+            handleFileSelect(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    this.processFile(file);
+                }
+            }
+
+            processFile(file) {
+                // Validate file type
+                const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/gif'];
+                if (!validTypes.includes(file.type)) {
+                    this.showError('Please select a valid image file (PNG, JPG, JPEG, BMP, GIF)');
+                    return;
+                }
+
+                // Validate file size (16MB)
+                if (file.size > 16 * 1024 * 1024) {
+                    this.showError('File size too large. Maximum size is 16MB');
+                    return;
+                }
+
+                // Display file info
+                this.displayFileInfo(file);
+                
+                // Enable predict button
+                document.getElementById('predictBtn').disabled = false;
+                
+                // Hide previous results and errors
+                this.hideResult();
+                this.hideError();
+            }
+
+            displayFileInfo(file) {
+                const fileInfo = document.getElementById('fileInfo');
+                const size = (file.size / 1024 / 1024).toFixed(2);
+                
+                fileInfo.innerHTML = `
+                    <strong>Selected File:</strong> ${file.name}<br>
+                    <strong>Size:</strong> ${size} MB<br>
+                    <strong>Type:</strong> ${file.type}
+                `;
+                fileInfo.style.display = 'block';
+            }
+
+            async predict() {
+                const fileInput = document.getElementById('fileInput');
+                const file = fileInput.files[0];
+                
+                if (!file) {
+                    this.showError('Please select a file first');
+                    return;
+                }
+
+                this.showLoading();
+                this.hideError();
+                this.hideResult();
+
+                const formData = new FormData();
+                formData.append('file', file);
+
+                try {
+                    const response = await fetch('/predict', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.error || 'Prediction failed');
+                    }
+
+                    if (data.success) {
+                        this.displayResult(data);
+                    } else {
+                        throw new Error(data.error || 'Unknown error occurred');
+                    }
+
+                } catch (error) {
+                    this.showError(error.message);
+                } finally {
+                    this.hideLoading();
+                }
+            }
+
+            displayResult(data) {
+                const resultContainer = document.getElementById('resultContainer');
+                const resultBadge = document.getElementById('resultBadge');
+                const resultMessage = document.getElementById('resultMessage');
+                const confidenceFill = document.getElementById('confidenceFill');
+                const confidenceLevel = document.getElementById('confidenceLevel');
+                const probabilityValue = document.getElementById('probabilityValue');
+                const confidenceValue = document.getElementById('confidenceValue');
+                const processingTime = document.getElementById('processingTime');
+
+                // Set badge and colors
+                const isPhishing = data.label === 'phishing';
+                resultBadge.textContent = isPhishing ? 'PHISHING' : 'SAFE';
+                resultBadge.className = `result-badge ${isPhishing ? 'badge-phishing' : 'badge-safe'}`;
+                
+                // Set message
+                resultMessage.textContent = data.message;
+                resultMessage.style.color = isPhishing ? '#e74c3c' : '#27ae60';
+
+                // Set confidence meter
+                const confidencePercent = data.confidence_score * 100;
+                confidenceFill.style.width = `${confidencePercent}%`;
+                confidenceFill.className = `confidence-fill fill-${data.confidence}`;
+                
+                // Set text values
+                confidenceLevel.textContent = data.confidence.replace('-', ' ').toUpperCase();
+                probabilityValue.textContent = data.probability.toFixed(4);
+                confidenceValue.textContent = data.confidence_score.toFixed(4);
+                processingTime.textContent = `${data.processing_time.toFixed(2)}s`;
+
+                // Show result container
+                resultContainer.classList.add('show');
+            }
+
+            showLoading() {
+                document.getElementById('loading').classList.add('show');
+                document.getElementById('predictBtn').disabled = true;
+            }
+
+            hideLoading() {
+                document.getElementById('loading').classList.remove('show');
+                document.getElementById('predictBtn').disabled = false;
+            }
+
+            showError(message) {
+                const errorElement = document.getElementById('errorMessage');
+                errorElement.textContent = message;
+                errorElement.classList.add('show');
+            }
+
+            hideError() {
+                document.getElementById('errorMessage').classList.remove('show');
+            }
+
+            hideResult() {
+                document.getElementById('resultContainer').classList.remove('show');
+            }
+
+            reset() {
+                // Reset file input
+                document.getElementById('fileInput').value = '';
+                
+                // Reset UI
+                document.getElementById('fileInfo').style.display = 'none';
+                document.getElementById('predictBtn').disabled = true;
+                
+                // Hide results and errors
+                this.hideResult();
+                this.hideError();
+                this.hideLoading();
+            }
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            new PhishingDetector();
+        });
+    </script>
+</body>
+</html>
